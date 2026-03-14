@@ -223,3 +223,36 @@ def test_resolve_inputs_empty_inbox(tmp_path):
     inbox.mkdir()
     result = resolve_inputs(None, inbox_dir=inbox)
     assert result == []
+
+
+def test_end_to_end(sample_epub, tmp_path):
+    """Full pipeline: epub file -> all output files with correct content."""
+    parsed = parse_epub(sample_epub)
+    output_dir = tmp_path / "output"
+    book_dir = write_output(parsed, output_dir)
+
+    # Verify directory structure
+    assert (book_dir / "README.md").exists()
+    assert (book_dir / "test-book-title.md").exists()
+    assert (book_dir / "chapters" / "01-the-beginning.md").exists()
+    assert (book_dir / "chapters" / "02-the-middle.md").exists()
+    assert (book_dir / "chapters" / "03-the-end.md").exists()
+
+    # Verify chapter content has markdown formatting
+    ch1 = (book_dir / "chapters" / "01-the-beginning.md").read_text()
+    assert "# The Beginning" in ch1
+    assert "*first*" in ch1 or "_first_" in ch1  # em tag -> italic markdown
+
+    ch2 = (book_dir / "chapters" / "02-the-middle.md").read_text()
+    assert "**second**" in ch2 or "__second__" in ch2  # strong -> bold
+
+    # Verify combined file has all chapters
+    combined = (book_dir / "test-book-title.md").read_text()
+    assert "The Beginning" in combined
+    assert "The Middle" in combined
+    assert "The End" in combined
+
+    # Verify README has TOC
+    readme = (book_dir / "README.md").read_text()
+    assert "Test Author" in readme
+    assert "Chapters:** 3" in readme
