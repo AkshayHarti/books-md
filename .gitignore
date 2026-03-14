@@ -1,0 +1,19 @@
+# Epub files and extracted epub directories
+*.epub
+*.epub/
+
+# Output (generated markdown from processed books)
+output/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+
+# OS
+.DS_Store
+
+# Personal notes
+articulation-*.md
