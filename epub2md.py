@@ -1,6 +1,8 @@
 import re
 import unicodedata
 
+from bs4 import BeautifulSoup
+
 
 def slugify(text: str) -> str:
     """Convert text to a URL-friendly slug."""
@@ -12,3 +14,30 @@ def slugify(text: str) -> str:
     text = re.sub(r"[^a-z0-9]+", "-", text)
     text = text.strip("-")
     return text
+
+
+def clean_html(html: str) -> str:
+    """Clean epub HTML for markdown conversion."""
+    soup = BeautifulSoup(html, "html.parser")
+
+    # Remove style and script tags entirely
+    for tag in soup.find_all(["style", "script"]):
+        tag.decompose()
+
+    # Remove all attributes except href and src
+    for tag in soup.find_all(True):
+        allowed = {}
+        if tag.get("href"):
+            allowed["href"] = tag["href"]
+        if tag.get("src"):
+            allowed["src"] = tag["src"]
+        tag.attrs = allowed
+
+    # Convert double <br/> to paragraph breaks
+    for br in soup.find_all("br"):
+        next_sib = br.next_sibling
+        if next_sib and getattr(next_sib, "name", None) == "br":
+            br.replace_with("\n\n")
+            next_sib.decompose()
+
+    return str(soup)
