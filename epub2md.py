@@ -24,6 +24,8 @@ def slugify(text: str) -> str:
 
 def clean_html(html: str) -> str:
     """Clean epub HTML for markdown conversion."""
+    # Strip XML declarations that leak through as text
+    html = re.sub(r"<\?xml[^?]*\?>", "", html)
     soup = BeautifulSoup(html, "html.parser")
 
     # Remove style and script tags entirely
@@ -56,7 +58,7 @@ def extract_chapter_title(html: str, fallback: str = "Untitled") -> str:
     for tag_name in ["h1", "h2"]:
         tag = soup.find(tag_name)
         if tag and tag.get_text(strip=True):
-            return tag.get_text(strip=True)
+            return tag.get_text(" ", strip=True)
 
     title_tag = soup.find("title")
     if title_tag and title_tag.get_text(strip=True):
