@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from datetime import date
 from pathlib import Path
 
 from bs4 import BeautifulSoup
@@ -107,3 +108,61 @@ def parse_epub(filepath: Path) -> dict:
         "language": language,
         "chapters": chapters,
     }
+
+
+def write_output(parsed: dict, output_dir: Path) -> Path:
+    """Write parsed epub data to markdown files. Returns the book directory path."""
+    book_slug = slugify(parsed["title"])
+    if not book_slug:
+        book_slug = "untitled"
+
+    book_dir = output_dir / book_slug
+
+    if book_dir.exists():
+        counter = 2
+        while (output_dir / f"{book_slug}-{counter}").exists():
+            counter += 1
+        book_dir = output_dir / f"{book_slug}-{counter}"
+
+    chapters_dir = book_dir / "chapters"
+    chapters_dir.mkdir(parents=True)
+
+    chapter_files = []
+    combined_parts = []
+
+    for idx, chapter in enumerate(parsed["chapters"], start=1):
+        chapter_slug = slugify(chapter["title"])
+        if not chapter_slug:
+            chapter_slug = f"chapter-{idx:02d}"
+        filename = f"{idx:02d}-{chapter_slug}.md"
+        chapter_files.append((filename, chapter["title"]))
+
+        chapter_content = f"# {chapter['title']}\n\n{chapter['markdown']}\n"
+        (chapters_dir / filename).write_text(chapter_content)
+
+        combined_parts.append(chapter_content)
+
+    combined_path = book_dir / f"{book_slug}.md"
+    combined_content = f"# {parsed['title']}\n\n**Author:** {parsed['author']}\n\n---\n\n"
+    combined_content += "\n---\n\n".join(combined_parts)
+    combined_path.write_text(combined_content)
+
+    readme_path = book_dir / "README.md"
+    toc_lines = []
+    for filename, title in chapter_files:
+        toc_lines.append(f"1. [{title}](chapters/{filename})")
+
+    readme_content = f"""# {parsed['title']}
+
+**Author:** {parsed['author']}
+**Language:** {parsed['language']}
+**Chapters:** {len(parsed['chapters'])}
+**Processed:** {date.today().isoformat()}
+
+## Table of Contents
+
+{chr(10).join(toc_lines)}
+"""
+    readme_path.write_text(readme_content)
+
+    return book_dir

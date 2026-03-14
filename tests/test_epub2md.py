@@ -126,3 +126,60 @@ def test_parse_epub_chapter_markdown(sample_epub):
     ch1_md = result["chapters"][0]["markdown"]
     assert "first" in ch1_md
     assert "multiple paragraphs" in ch1_md
+
+
+from epub2md import write_output
+
+
+def test_write_output_creates_directory(sample_epub, tmp_path):
+    parsed = parse_epub(sample_epub)
+    output_dir = tmp_path / "output"
+    write_output(parsed, output_dir)
+    book_dir = output_dir / "test-book-title"
+    assert book_dir.is_dir()
+
+
+def test_write_output_creates_chapter_files(sample_epub, tmp_path):
+    parsed = parse_epub(sample_epub)
+    output_dir = tmp_path / "output"
+    write_output(parsed, output_dir)
+    book_dir = output_dir / "test-book-title"
+    chapters_dir = book_dir / "chapters"
+    assert chapters_dir.is_dir()
+    chapter_files = sorted(chapters_dir.glob("*.md"))
+    assert len(chapter_files) == 3
+    assert chapter_files[0].name == "01-the-beginning.md"
+    assert chapter_files[1].name == "02-the-middle.md"
+    assert chapter_files[2].name == "03-the-end.md"
+
+
+def test_write_output_creates_combined_file(sample_epub, tmp_path):
+    parsed = parse_epub(sample_epub)
+    output_dir = tmp_path / "output"
+    write_output(parsed, output_dir)
+    combined = output_dir / "test-book-title" / "test-book-title.md"
+    assert combined.exists()
+    content = combined.read_text()
+    assert "The Beginning" in content
+    assert "The Middle" in content
+    assert "The End" in content
+
+
+def test_write_output_creates_readme(sample_epub, tmp_path):
+    parsed = parse_epub(sample_epub)
+    output_dir = tmp_path / "output"
+    write_output(parsed, output_dir)
+    readme = output_dir / "test-book-title" / "README.md"
+    assert readme.exists()
+    content = readme.read_text()
+    assert "Test Book Title" in content
+    assert "Test Author" in content
+    assert "chapters/01-the-beginning.md" in content
+
+
+def test_write_output_duplicate_name(sample_epub, tmp_path):
+    parsed = parse_epub(sample_epub)
+    output_dir = tmp_path / "output"
+    write_output(parsed, output_dir)
+    result_dir = write_output(parsed, output_dir)
+    assert result_dir.name == "test-book-title-2"
