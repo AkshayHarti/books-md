@@ -1,7 +1,10 @@
 import re
 import unicodedata
+from pathlib import Path
 
 from bs4 import BeautifulSoup
+from ebooklib import epub, ITEM_DOCUMENT
+import markdownify
 
 
 def slugify(text: str) -> str:
@@ -57,3 +60,50 @@ def extract_chapter_title(html: str, fallback: str = "Untitled") -> str:
         return title_tag.get_text(strip=True)
 
     return fallback
+
+
+def parse_epub(filepath: Path) -> dict:
+    """Parse an epub file and return metadata + chapters as markdown."""
+    book = epub.read_epub(str(filepath))
+
+    title = book.get_metadata("DC", "title")
+    title = title[0][0] if title else "Untitled"
+
+    author = book.get_metadata("DC", "creator")
+    author = author[0][0] if author else "Unknown"
+
+    language = book.get_metadata("DC", "language")
+    language = language[0][0] if language else "en"
+
+    spine_ids = [item_id for item_id, _ in book.spine]
+
+    items_by_id = {}
+    for item in book.get_items_of_type(ITEM_DOCUMENT):
+        items_by_id[item.get_id()] = item
+
+    chapters = []
+    for idx, item_id in enumerate(spine_ids):
+        item = items_by_id.get(item_id)
+        if item is None:
+            continue
+
+        # Skip nav documents
+        if isinstance(item, epub.EpubNav):
+            continue
+
+        html = item.get_content().decode("utf-8", errors="replace")
+        title_text = extract_chapter_title(html, fallback=f"Chapter {idx + 1}")
+        cleaned = clean_html(html)
+        md = markdownify.markdownify(cleaned, heading_style="ATX", strip=["img"])
+
+        chapters.append({
+            "title": title_text,
+            "markdown": md.strip(),
+        })
+
+    return {
+        "title": title,
+        "author": author,
+        "language": language,
+        "chapters": chapters,
+    }

@@ -98,3 +98,31 @@ def test_extract_title_fallback():
 def test_extract_title_strips_whitespace():
     html = "<html><body><h1>  Spaced Out  </h1></body></html>"
     assert extract_chapter_title(html) == "Spaced Out"
+
+
+from epub2md import parse_epub
+
+
+def test_parse_epub_metadata(sample_epub):
+    result = parse_epub(sample_epub)
+    assert result["title"] == "Test Book Title"
+    assert result["author"] == "Test Author"
+    assert result["language"] == "en"
+
+
+def test_parse_epub_chapter_count(sample_epub):
+    result = parse_epub(sample_epub)
+    assert len(result["chapters"]) == 3
+
+
+def test_parse_epub_chapter_titles(sample_epub):
+    result = parse_epub(sample_epub)
+    titles = [ch["title"] for ch in result["chapters"]]
+    assert titles == ["The Beginning", "The Middle", "The End"]
+
+
+def test_parse_epub_chapter_markdown(sample_epub):
+    result = parse_epub(sample_epub)
+    ch1_md = result["chapters"][0]["markdown"]
+    assert "first" in ch1_md
+    assert "multiple paragraphs" in ch1_md
