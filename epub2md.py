@@ -67,6 +67,26 @@ def extract_chapter_title(html: str, fallback: str = "Untitled") -> str:
     return fallback
 
 
+def _build_toc_map(toc) -> dict[str, str]:
+    """Build a mapping from file_name (without fragment) to TOC title."""
+    toc_map = {}
+    for item in toc:
+        if isinstance(item, tuple):
+            section, children = item
+            # Map the section itself
+            if hasattr(section, "href") and hasattr(section, "title"):
+                fname = section.href.split("#")[0]
+                toc_map.setdefault(fname, section.title)
+            for child in children:
+                if hasattr(child, "href") and hasattr(child, "title"):
+                    fname = child.href.split("#")[0]
+                    toc_map.setdefault(fname, child.title)
+        elif hasattr(item, "href") and hasattr(item, "title"):
+            fname = item.href.split("#")[0]
+            toc_map.setdefault(fname, item.title)
+    return toc_map
+
+
 def parse_epub(filepath: Path) -> dict:
     """Parse an epub file and return metadata + chapters as markdown."""
     book = epub.read_epub(str(filepath))
@@ -86,6 +106,8 @@ def parse_epub(filepath: Path) -> dict:
     for item in book.get_items_of_type(ITEM_DOCUMENT):
         items_by_id[item.get_id()] = item
 
+    toc_map = _build_toc_map(book.toc)
+
     chapters = []
     for idx, item_id in enumerate(spine_ids):
         item = items_by_id.get(item_id)
@@ -97,7 +119,9 @@ def parse_epub(filepath: Path) -> dict:
             continue
 
         html = item.get_content().decode("utf-8", errors="replace")
-        title_text = extract_chapter_title(html, fallback=f"Chapter {idx + 1}")
+        # Use TOC title as fallback before generic "Chapter N"
+        toc_title = toc_map.get(item.get_name(), f"Chapter {idx + 1}")
+        title_text = extract_chapter_title(html, fallback=toc_title)
         cleaned = clean_html(html)
         md = markdownify.markdownify(cleaned, heading_style="ATX", strip=["img"])
 
