@@ -41,3 +41,19 @@ def clean_html(html: str) -> str:
             next_sib.decompose()
 
     return str(soup)
+
+
+def extract_chapter_title(html: str, fallback: str = "Untitled") -> str:
+    """Extract chapter title from HTML using priority: h1 > h2 > title > fallback."""
+    soup = BeautifulSoup(html, "html.parser")
+
+    for tag_name in ["h1", "h2"]:
+        tag = soup.find(tag_name)
+        if tag and tag.get_text(strip=True):
+            return tag.get_text(strip=True)
+
+    title_tag = soup.find("title")
+    if title_tag and title_tag.get_text(strip=True):
+        return title_tag.get_text(strip=True)
+
+    return fallback

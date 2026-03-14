@@ -70,3 +70,31 @@ def test_clean_html_converts_br_to_paragraphs():
     result = clean_html(html)
     assert "Line one" in result
     assert "Line two" in result
+
+
+from epub2md import extract_chapter_title
+
+
+def test_extract_title_from_h1():
+    html = "<html><body><h1>The Great Chapter</h1><p>Content</p></body></html>"
+    assert extract_chapter_title(html) == "The Great Chapter"
+
+
+def test_extract_title_from_h2_when_no_h1():
+    html = "<html><body><h2>Chapter Two</h2><p>Content</p></body></html>"
+    assert extract_chapter_title(html) == "Chapter Two"
+
+
+def test_extract_title_from_title_tag():
+    html = "<html><head><title>My Title</title></head><body><p>Content</p></body></html>"
+    assert extract_chapter_title(html) == "My Title"
+
+
+def test_extract_title_fallback():
+    html = "<html><body><p>Just content, no headings</p></body></html>"
+    assert extract_chapter_title(html, fallback="Chapter 5") == "Chapter 5"
+
+
+def test_extract_title_strips_whitespace():
+    html = "<html><body><h1>  Spaced Out  </h1></body></html>"
+    assert extract_chapter_title(html) == "Spaced Out"
