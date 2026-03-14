@@ -1,0 +1,16 @@
+[project]
+name = "epub2md"
+version = "0.1.0"
+description = "Convert epub files to clean markdown"
+requires-python = ">=3.10"
+dependencies = [
+    "ebooklib",
+    "beautifulsoup4",
+    "markdownify",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+epub2md = "epub2md:main"
