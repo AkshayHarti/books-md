@@ -183,3 +183,43 @@ def test_write_output_duplicate_name(sample_epub, tmp_path):
     write_output(parsed, output_dir)
     result_dir = write_output(parsed, output_dir)
     assert result_dir.name == "test-book-title-2"
+
+
+import shutil
+from epub2md import resolve_inputs
+
+
+def test_resolve_inputs_direct_path(sample_epub):
+    result = resolve_inputs(str(sample_epub))
+    assert result == [sample_epub]
+
+
+def test_resolve_inputs_inbox(sample_epub, tmp_path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    dest = inbox / "book.epub"
+    shutil.copy(sample_epub, dest)
+    result = resolve_inputs(None, inbox_dir=inbox)
+    assert result == [dest]
+
+
+def test_resolve_inputs_inbox_skips_non_epub(sample_epub, tmp_path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    shutil.copy(sample_epub, inbox / "book.epub")
+    (inbox / "notes.txt").write_text("not an epub")
+    result = resolve_inputs(None, inbox_dir=inbox)
+    assert len(result) == 1
+    assert result[0].suffix == ".epub"
+
+
+def test_resolve_inputs_missing_file():
+    result = resolve_inputs("/nonexistent/path.epub")
+    assert result == []
+
+
+def test_resolve_inputs_empty_inbox(tmp_path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    result = resolve_inputs(None, inbox_dir=inbox)
+    assert result == []

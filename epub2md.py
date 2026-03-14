@@ -1,4 +1,6 @@
+import argparse
 import re
+import sys
 import unicodedata
 from datetime import date
 from pathlib import Path
@@ -166,3 +168,70 @@ def write_output(parsed: dict, output_dir: Path) -> Path:
     readme_path.write_text(readme_content)
 
     return book_dir
+
+
+INBOX_DIR = Path.home() / "books" / "inbox"
+OUTPUT_DIR = Path.home() / "books" / "output"
+
+
+def resolve_inputs(path_arg: str | None, inbox_dir: Path = INBOX_DIR) -> list[Path]:
+    """Resolve input epub files from a direct path or inbox directory."""
+    if path_arg:
+        p = Path(path_arg).expanduser().resolve()
+        if p.exists() and p.suffix == ".epub":
+            return [p]
+        print(f"Error: file not found or not an epub: {path_arg}", file=sys.stderr)
+        return []
+
+    if not inbox_dir.exists():
+        inbox_dir.mkdir(parents=True)
+        print(f"Created inbox directory: {inbox_dir}")
+        return []
+
+    epubs = sorted(inbox_dir.glob("*.epub"))
+    return epubs
+
+
+def process_book(epub_path: Path, output_dir: Path, force: bool = False) -> Path | None:
+    """Process a single epub file. Returns output directory or None if skipped."""
+    print(f"Processing: {epub_path.name}")
+    parsed = parse_epub(epub_path)
+
+    book_slug = slugify(parsed["title"]) or "untitled"
+    existing = output_dir / book_slug
+    if existing.exists() and not force:
+        print(f"  Skipped (already exists): {existing}")
+        return None
+
+    book_dir = write_output(parsed, output_dir)
+    print(f"  Output: {book_dir}")
+    print(f"  Chapters: {len(parsed['chapters'])}")
+    return book_dir
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Convert epub files to markdown")
+    parser.add_argument("path", nargs="?", help="Path to an epub file (or omit to scan inbox)")
+    parser.add_argument("--force", action="store_true", help="Re-process even if output exists")
+    parser.add_argument("--inbox", type=Path, default=INBOX_DIR, help="Inbox directory")
+    parser.add_argument("--output", type=Path, default=OUTPUT_DIR, help="Output directory")
+    args = parser.parse_args()
+
+    epub_files = resolve_inputs(args.path, inbox_dir=args.inbox)
+
+    if not epub_files:
+        print("No epub files to process.")
+        print(f"  Drop epub files into: {args.inbox}")
+        print(f"  Or specify a path: python3 epub2md.py /path/to/book.epub")
+        return
+
+    args.output.mkdir(parents=True, exist_ok=True)
+
+    for epub_path in epub_files:
+        process_book(epub_path, args.output, force=args.force)
+
+    print("Done.")
+
+
+if __name__ == "__main__":
+    main()
